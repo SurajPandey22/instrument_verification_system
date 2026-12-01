@@ -1,14 +1,36 @@
 """
 Settings for the Online Verification System for Weighing and Measuring Instruments.
 """
+import os
 from pathlib import Path
+
+import dj_database_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# For a real deployment, change the key, set DEBUG = False and fill ALLOWED_HOSTS.
-SECRET_KEY = "django-insecure-change-me-before-deploying-this-project"
-DEBUG = True
-ALLOWED_HOSTS = []
+# In production (e.g. Render), set SECRET_KEY, DEBUG=False, and ALLOWED_HOSTS in env vars.
+SECRET_KEY = os.environ.get(
+    "SECRET_KEY",
+    "django-insecure-change-me-before-deploying-this-project",
+)
+DEBUG = os.environ.get("DEBUG", "True").lower() in ("1", "true", "yes")
+
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get("ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+]
+render_external_hostname = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
+if render_external_hostname:
+    ALLOWED_HOSTS.append(render_external_hostname)
+
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+if render_external_hostname:
+    CSRF_TRUSTED_ORIGINS.append(f"https://{render_external_hostname}")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -25,6 +47,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",  # CSRF protection for every POST form
@@ -61,10 +84,10 @@ WSGI_APPLICATION = "verification_system.wsgi.application"
 # SQLite needs no setup; the file db.sqlite3 is created by "migrate".
 # ---------------------------------------------------------------------------
 DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-    }
+    "default": dj_database_url.config(
+        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+        conn_max_age=600,
+    )
 }
 
 # To use MySQL instead (pip install mysqlclient), replace the block above with:
@@ -97,6 +120,16 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+    },
+}
 
 # Uploaded documents. They are NOT served directly by URL; the
 # "document_download" view checks who is asking first.

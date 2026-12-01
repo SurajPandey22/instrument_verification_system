@@ -1,0 +1,24 @@
+databases:
+  - name: instrument-verification-db
+    plan: free
+    databaseName: verification_db
+    user: verification_user
+
+services:
+  - type: web
+    name: instrument-verification-system
+    runtime: python
+    plan: free
+    buildCommand: bash build.sh
+    startCommand: gunicorn verification_system.wsgi:application
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: instrument-verification-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: PYTHON_VERSION
+        value: "3.13.15"
